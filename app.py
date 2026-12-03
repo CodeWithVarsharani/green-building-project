@@ -9,6 +9,10 @@ import joblib
 import plotly.graph_objects as go
 import plotly.express as px
 from groq import Groq
+from dotenv import load_dotenv
+
+# Load GROQ_API_KEY from .env (overrides any old cached environment variable)
+load_dotenv(override=True)
 
 # ==========================================
 # 1. PAGE CONFIG & MIDNIGHT OCEAN + CYAN/AMBER CSS
@@ -159,11 +163,13 @@ init_db()
 # ==========================================
 # 3. GROQ CLIENT & AUTO MODEL DETECTOR
 # ==========================================
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
-groq_client = Groq(api_key=GROQ_API_KEY)
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
+groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 
 @st.cache_data(ttl=3600)
 def get_working_groq_model():
+    if not groq_client:
+        return "openai/gpt-oss-20b"
     preferred = [
         "openai/gpt-oss-20b",
         "openai/gpt-oss-120b",
@@ -489,6 +495,13 @@ if "chat_history" not in st.session_state:
 
 def ask_ecobot(prompt_text):
     st.session_state.chat_history.append({"role": "user", "content": prompt_text})
+    if not groq_client:
+        st.session_state.chat_history.append({
+            "role": "assistant",
+            "content": "⚠️ GROQ_API_KEY not found in `.env`. Add your key to `.env` and restart Streamlit."
+        })
+        return
+
     specs_text = "\n".join([f"- {k}: {v}" for k, v in user_inputs.items()])
     system_prompt = (
         "You are EcoBot, a concise, expert green-building architectural advisor embedded in EcoBuild Studio "
